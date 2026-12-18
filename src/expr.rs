@@ -186,8 +186,8 @@ fn interprete(expr: &[Intermediate]) -> ast::Expression {
     }
     
     // What changes did we make
-    Intermediate::printit(expr);
-    Intermediate::printit(&expr_copy);
+    //Intermediate::printit(expr);
+    //Intermediate::printit(&expr_copy);
 
     if expr_copy.len() == 1 && let Intermediate::Expression(ret_expr) =
         expr_copy[0].clone() {
@@ -241,6 +241,71 @@ fn test_interprete() {
     interprete(&expr);
 }
 
+fn parse_line(tokens: &[Intermediate], statements: &mut Vec<ast::Statement>) {
+    match (tokens.get(0), tokens.get(1), tokens.get(2)) {
+        (
+            Some(Intermediate::Token(token::Token {
+                value: token::TokenValue::Label(name), ..
+            })),
+            Some(Intermediate::Token(token::Token {
+                value: token::TokenValue::Eql, ..
+            })),
+            _,
+        ) => {
+            let lhs = ast::Expression::new_varuse(
+                token::utf32_to_arcstr(name.clone()));
+            let rhs = interprete(&tokens[3..]);
+            statements.push(Statement::Assignment(lhs, rhs));
+        },
+        (
+            Some(Intermediate::Token(token::Token {
+                value: token::TokenValue::Label(typename), ..
+            })),
+            Some(Intermediate::Token(token::Token {
+                value: token::TokenValue::Label(name), ..
+            })),
+            Some(Intermediate::Token(token::Token {
+                value: token::TokenValue::Eql, ..
+            })),
+        ) => {
+            let typename = token::utf32_to_arcstr(typename.clone());
+            let name = token::utf32_to_arcstr(name.clone());
+
+            let decl = ast::Statement::Declaration(
+                ast::Declaration {
+                    typename: typename.clone(),
+                    name: name.clone(),
+            });
+            statements.push(decl);
+
+            let lhs = ast::Expression::new_varuse(name);
+            let rhs = interprete(&tokens[3..]);
+            statements.push(Statement::Assignment(lhs, rhs));
+        },
+        (
+            Some(Intermediate::Token(token::Token {
+                value: token::TokenValue::Label(typename), ..
+            })),
+            Some(Intermediate::Token(token::Token {
+                value: token::TokenValue::Label(name), ..
+            })),
+            _
+        ) => {
+            statements.push(ast::Statement::Declaration(
+                ast::Declaration {
+                    typename: token::utf32_to_arcstr(typename.clone()),
+                    name: token::utf32_to_arcstr(name.clone()),
+            }));
+        },
+        _ => {
+            // We know it is an expression
+            statements.push(ast::Statement::Expression(
+                interprete(tokens)
+            ))
+        },
+    };
+}
+
 fn parse_block<'a>(tokens: &[Intermediate]) -> ast::Statement {
     let mut landmarks = vec![0];
     {
@@ -251,17 +316,17 @@ fn parse_block<'a>(tokens: &[Intermediate]) -> ast::Statement {
             position = semi_pos + 1;
         }
     };
+
+    let mut statements = Vec::new();
     landmarks.windows(2).map(|w| {
         let (startidx, endidx) = (w[0], w[1]);
         // skip the semicolon
         let startidx = if startidx == 0 { startidx } else { startidx + 1 };
         &tokens[startidx..endidx]
     }).for_each(|line| {
-        println!("Beginning parsing a line");
-        Intermediate::printit(line);
-        println!("Finished parsing a line");
+        parse_line(line, &mut statements);
     });
-    ast::Statement::Expression(ast::Expression::new_literal(3))
+    ast::Statement::Block(statements.into_boxed_slice())
 }
 pub fn astgen<'a>(tokens: Box<[token::Token<'a>]>) -> ast::Statement {
     let mut block_statements = Vec::new();
@@ -291,20 +356,20 @@ pub fn astgen<'a>(tokens: Box<[token::Token<'a>]>) -> ast::Statement {
             })) = tokens.get(typename_index) &&
             let Some(curly_index) = reladr(decl_name_pos, 1) {
             println!("I found a bonafide function definition");
-            let fdef = ast::FunctionDef {
-                decl: ast::Declaration {
-                    typename: token::utf32_to_arcstr(typename.clone()),
-                    name: token::utf32_to_arcstr(name.clone()),
-                },
-                params: Vec::new().into_boxed_slice(),
-                body: Box::new(ast::Statement::Expression(
-                        ast::Expression::new_literal(42069))),
-            };
             if let Some(curlies) = find_matching_tokens(&tokens, curly_index,
                 token::TokenValue::LCurly, token::TokenValue::RCurly) {
-                position = curlies.1 + 1;
-                parse_block(&tokens[(curlies.0+1)..curlies.1]);
+                // Get the function definition by parsing the block
+                let blk = parse_block(&tokens[(curlies.0+1)..curlies.1]);
+                let fdef = ast::FunctionDef {
+                    decl: ast::Declaration {
+                        typename: token::utf32_to_arcstr(typename.clone()),
+                        name: token::utf32_to_arcstr(name.clone()),
+                    },
+                    params: Vec::new().into_boxed_slice(),
+                    body: Box::new(blk),
+                };
                 block_statements.push(Statement::FunctionDef(fdef));
+                position = curlies.1 + 1;
             }
         }
     }

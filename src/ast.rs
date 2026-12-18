@@ -113,7 +113,7 @@ impl Statement {
             },
             Self::FunctionDef(fdecl) => {
                 output += prefix;
-                output += &format!("func: RET:{} NAME:{}", fdecl.decl.typename, fdecl.decl.name);
+                output += &format!("FUNC RET:{} NAME:{}", fdecl.decl.typename, fdecl.decl.name);
                 for decl in &fdecl.params {
                     output += prefix;
                     output += "    ";
