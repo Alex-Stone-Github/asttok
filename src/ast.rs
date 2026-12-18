@@ -3,13 +3,19 @@ use std::rc;
 // Convert atoms to expressions
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CallKind {
+    // Builtins
     Addition,
     Subtraction,
     Multiplication,
     Division,
-    Literal(u64),
+
+    // Variable usage
     FunctionCall(rc::Rc<str>),
     VariableUse(rc::Rc<str>),
+
+    // Literals
+    Literal(u64),
+    StringLiteral(rc::Rc<str>),
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Expression {
@@ -29,13 +35,21 @@ impl Expression {
             args: Box::new([]),
         }
     }
+    pub fn new_string_literal(x: rc::Rc<str>) -> Self {
+        Self {
+            kind: CallKind::StringLiteral(x),
+            args: Box::new([]),
+        }
+    }
     pub fn dbg_fmt(&self) -> String {
         let args_str = self.args.iter()
             .map(|arg| arg.dbg_fmt())
             .collect::<Vec<String>>();
         match self.kind.clone() {
+            CallKind::StringLiteral(x) => 
+                format!("[S'{}']", x),
             CallKind::Literal(x) => 
-                format!("[L'{}']", x),
+                format!("[I'{}']", x),
             CallKind::VariableUse(name) =>
                 format!("[V'{}']", name),
             CallKind::Addition => 
@@ -48,7 +62,6 @@ impl Expression {
                 format!("[{}]", args_str.join("/")),
             CallKind::FunctionCall(name) =>
                 format!("[{}({})]", name, args_str.join(",")),
-            _ => String::from("[Unknown Expression]"),
         }
     }
 }
@@ -70,6 +83,9 @@ pub enum Statement {
     Declaration(Declaration),
     Assignment(Expression, Expression),
     Expression(Expression),
+
+    // Conditionals
+    Return(Expression),
 
     // Extra
     Block(Box<[Statement]>),
@@ -109,6 +125,11 @@ impl Statement {
             Self::Expression(expr) => {
                 output += prefix;
                 output += &format!("(EXPR {})\n", expr.dbg_fmt());
+                output
+            },
+            Self::Return(expr) => {
+                output += prefix;
+                output += &format!("(RETURN {})\n", expr.dbg_fmt());
                 output
             },
             Self::FunctionDef(fdecl) => {

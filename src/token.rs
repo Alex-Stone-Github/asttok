@@ -139,6 +139,7 @@ pub fn tokenize<'text>(text: &'text Text) -> Box<[Token<'text>]> {
                 value: TokenValue::StringLiteral(
                     string_content.into_boxed_slice()),
             });
+            continue;
         }
 
         // Label, int, a, b, 3.3, 3.3f, 
@@ -159,10 +160,22 @@ pub fn tokenize<'text>(text: &'text Text) -> Box<[Token<'text>]> {
             label_content.push(label_char);
             position += 1;
         }
-        tokens.push(Token {
-            text_slice: &text.contents[start_position..position],
-            value: TokenValue::Label(label_content.into_boxed_slice()),
-        });
+        let label_content = label_content.into_boxed_slice();
+        match label_content.as_ref() {
+            &['r', 'e', 't', 'u', 'r', 'n'] => {
+                tokens.push(Token {
+                    text_slice: &text.contents[start_position..position],
+                    value: TokenValue::Return,
+                });
+            },
+            _ => {
+                tokens.push(Token {
+                    text_slice: &text.contents[start_position..position],
+                    value: TokenValue::Label(label_content),
+                });
+            }
+        };
     }
     tokens.into_boxed_slice()
 }
+

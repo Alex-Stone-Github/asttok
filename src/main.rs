@@ -1,6 +1,7 @@
 mod token;
 mod ast;
 mod expr;
+mod stmt;
 
 
 fn main() {
@@ -12,7 +13,7 @@ fn main() {
     });
     println!();
 
-    let stmnt = expr::astgen(tokens);
+    let stmnt = stmt::astgen(tokens);
     print!("{}", stmnt.dbg_fmt(""));
 }
 
