@@ -1,12 +1,11 @@
 use std::rc;
 
-use crate::ast::Statement;
 use crate::token;
 use crate::ast;
 
 pub fn reladr(position: usize, offset: isize) -> Option<usize> {
     let (sum, overflowed) = offset.overflowing_add(position as isize);
-    if (overflowed) { return None; }
+    if overflowed { return None; }
     Some(sum as usize)
 }
 
